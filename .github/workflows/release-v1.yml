@@ -1,0 +1,90 @@
+name: Build & Publish GS-FFA v1.0.0 Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+      - name: Package Android APK
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "GS-FFA" "com.gsffa.simulator" --web-dir=dist || true
+          npx cap add android || true
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../GS-FFA-v1.0.0-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GS-FFA-Android-APK
+          path: GS-FFA-v1.0.0-Android.apk
+
+  build-desktop:
+    name: Build Windows EXE & Linux AppImage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
+      - name: Package Windows & Linux Desktop Apps
+        run: |
+          npm install -D electron electron-builder
+          cat << 'EOC' > main.cjs
+          const { app, BrowserWindow } = require('electron');
+          const path = require('path');
+          app.whenReady().then(() => {
+            const win = new BrowserWindow({
+              width: 460,
+              height: 860,
+              title: 'GS-FFA v1.0.0',
+              autoHideMenuBar: true
+            });
+            win.loadFile(path.join(__dirname, 'dist/index.html'));
+          });
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          EOC
+          npx electron-builder --win portable --linux AppImage -c.directories.output=release -c.extraMetadata.main=main.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GS-FFA-Desktop-Win-Linux
+          path: release/*
+
+  publish-github-release:
+    name: Publish Official GitHub Release
+    needs: [build-android, build-desktop]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Create GitHub Release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          name: GS-FFA v1.0.0 (Offline Combat Simulator)
+          body: |
+            ## GS-FFA v1.0.0 — Official Offline Release
+            - **Full Unit & Equipment Roster**: Complete database with frame-accurate hit timelines, cooldowns, and passives.
+            - **Authentic Combat Mechanics**: Multi-layer barrier stacking, taunt tanking, true buff/debuff overlap rules, leader passives, wave triggers, HP-cost equips, and Spine 2D animation viewer.
+            - **Cross-Platform Offline Builds**: Available for Windows (`.exe`), Linux (`.AppImage`), and Android (`.apk`).
+          files: |
+            artifacts/**/*
