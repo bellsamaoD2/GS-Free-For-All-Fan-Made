@@ -39,8 +39,27 @@ jobs:
           name: GS-FFA-Android-APK
           path: GS-FFA-v1.0.0-Android.apk
 
-  build-desktop:
-    name: Build Windows EXE & Linux AppImage
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm run build
+      - name: Package Windows Portable EXE
+        run: |
+          npm install -D electron electron-builder
+          npx electron-builder --win portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GS-FFA-Windows-EXE
+          path: release/*.exe
+
+  build-linux:
+    name: Build Linux AppImage
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,35 +68,18 @@ jobs:
           node-version: 24
       - run: npm install
       - run: npm run build
-      - name: Package Windows & Linux Desktop Apps
+      - name: Package Linux AppImage
         run: |
           npm install -D electron electron-builder
-          cat << 'EOC' > main.cjs
-          const { app, BrowserWindow } = require('electron');
-          const path = require('path');
-          app.whenReady().then(() => {
-            const win = new BrowserWindow({
-              width: 460,
-              height: 860,
-              title: 'GS-FFA v1.0.0',
-              icon: path.join(__dirname, 'build/icon.png'),
-              autoHideMenuBar: true
-            });
-            win.loadFile(path.join(__dirname, 'dist/index.html'));
-          });
-          app.on('window-all-closed', () => {
-            if (process.platform !== 'darwin') app.quit();
-          });
-          EOC
-          npx electron-builder --win portable --linux AppImage -c.appId=com.gsffa.simulator -c.productName="GS-FFA" -c.directories.output=release -c.extraMetadata.main=main.cjs -c.win.icon=build/icon.png -c.linux.icon=build/icon.png
+          npx electron-builder --linux AppImage
       - uses: actions/upload-artifact@v4
         with:
-          name: GS-FFA-Desktop-Win-Linux
-          path: release/*
+          name: GS-FFA-Linux-AppImage
+          path: release/*.AppImage
 
   publish-github-release:
     name: Publish Official GitHub Release
-    needs: [build-android, build-desktop]
+    needs: [build-android, build-windows, build-linux]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     steps:
