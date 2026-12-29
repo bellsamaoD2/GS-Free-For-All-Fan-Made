@@ -71,7 +71,7 @@ jobs:
       - name: Package Linux AppImage
         run: |
           npm install -D electron electron-builder
-          npx electron-builder --linux AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 npx electron-builder --linux AppImage
       - uses: actions/upload-artifact@v4
         with:
           name: GS-FFA-Linux-AppImage
