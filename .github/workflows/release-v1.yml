@@ -59,23 +59,31 @@ jobs:
           path: release/*.exe
 
   build-linux:
-    name: Build Linux AppImage
+    name: Build Linux Packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Install FUSE & Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfuse2t64 || sudo apt-get install -y libfuse2
       - run: npm install
       - run: npm run build
-      - name: Package Linux AppImage
+      - name: Package Linux AppImage & DEB
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           npm install -D electron electron-builder
-          APPIMAGE_EXTRACT_AND_RUN=1 npx electron-builder --linux AppImage
+          npx electron-builder --linux AppImage deb
       - uses: actions/upload-artifact@v4
         with:
-          name: GS-FFA-Linux-AppImage
-          path: release/*.AppImage
+          name: GS-FFA-Linux-Packages
+          path: |
+            release/*.AppImage
+            release/*.deb
 
   publish-github-release:
     name: Publish Official GitHub Release
@@ -94,6 +102,6 @@ jobs:
             ## GS-FFA v1.0.0 — Official Offline Release
             - **Full Unit & Equipment Roster**: Complete database with frame-accurate hit timelines, cooldowns, and passives.
             - **Authentic Combat Mechanics**: Multi-layer barrier stacking, taunt tanking, true buff/debuff overlap rules, leader passives, wave triggers, HP-cost equips, and Spine 2D animation viewer.
-            - **Cross-Platform Offline Builds**: Available for Windows (`.exe`), Linux (`.AppImage`), and Android (`.apk`).
+            - **Cross-Platform Offline Builds**: Available for Windows (`.exe`), Linux (`.AppImage` / `.deb`), and Android (`.apk`).
           files: |
             artifacts/**/*
